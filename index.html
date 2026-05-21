@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Docker + Claude Code 환경 구축 가이드 — 사내용</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg: #ffffff;
+  --bg-dark: #0c0c0c;
+  --bg-soft: #f9f8fc;
+  --ink: #1a1a1a;
+  --ink-soft: #4a4a4a;
+  --ink-mute: #888;
+  --purple: #7c6dff;
+  --purple-deep: #5e4eda;
+  --purple-soft: #c5bff0;
+  --purple-pale: #ede9f8;
+  --line: #e8e8e8;
+  --line-soft: #f0f0f0;
+  --radius: 14px;
+  --radius-sm: 10px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Pretendard', -apple-system, sans-serif;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.6;
+  scroll-behavior: smooth;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.mono { font-family: 'JetBrains Mono', monospace; }
+
+/* === Slide container === */
+.slide, .cover, .section-slide {
+  min-height: 100vh;
+  width: 100%;
+  padding: 56px 72px 64px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.cover, .section-slide { justify-content: space-between; }
+
+.cover > :not(.s-header):not(.cover-deco),
+.section-slide > :not(.s-header),
+.content {
+  width: min(100%, 1200px);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* === Header & Footer === */
+.s-header {
+  position: absolute;
+  top: 28px;
+  left: 72px;
+  right: 72px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--ink-mute);
+  text-transform: uppercase;
+}
+
+.s-header .pg { color: var(--purple-deep); font-weight: 600; }
+
+.s-footer {
+  position: absolute;
+  bottom: 28px;
+  left: 72px;
+  right: 72px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ink-mute);
+}
+
+/* === Section label === */
+.section-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--purple-deep);
+  margin-bottom: 18px;
+}
+
+.section-label::before {
+  content: '';
+  width: 24px;
+  height: 1px;
+  background: var(--purple-deep);
+}
+
+/* === Typography === */
+h1.cover-title {
+  font-family: 'Pretendard', sans-serif;
+  font-weight: 800;
+  font-size: 56px;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  max-width: 980px;
+}
+
+h1.cover-title .accent { color: var(--purple-deep); }
+
+h2.s-title {
+  font-family: 'Pretendard', sans-serif;
+  font-weight: 800;
+  font-size: 38px;
+  line-height: 1.18;
+  letter-spacing: -0.03em;
+  margin-bottom: 16px;
+  color: var(--ink);
+  max-width: 1000px;
+  text-wrap: balance;
+}
+
+h2.s-title .accent { color: var(--purple-deep); }
+
+h3 {
+  font-family: 'Pretendard', sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+
+.body-text {
+  font-size: 16px;
+  line-height: 1.72;
+  color: #3f3f49;
+  max-width: 800px;
+  margin-bottom: 14px;
+  font-weight: 400;
+  text-wrap: pretty;
+}
+
+.body-text strong { color: var(--ink); font-weight: 700; }
+
+.body-text code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  background: var(--purple-pale);
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--purple-deep);
+}
+
+/* === Content area === */
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 36px 0;
+}
+
+.content.top { justify-content: flex-start; padding-top: 52px; }
+
+/* === Card === */
+.card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px 24px;
+  position: relative;
+}
+
+.card.purple {
+  background: var(--purple-pale);
+  border: 1px solid var(--purple-soft);
+}
+
+.card .card-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--purple-deep);
+  letter-spacing: 0.12em;
+  margin-bottom: 10px;
+  text-transform: uppercase;
+}
+
+.card .card-title {
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.38;
+  color: var(--ink);
+  margin-bottom: 8px;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.card .card-body {
+  font-size: 14px;
+  line-height: 1.68;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.card .card-body strong { color: var(--ink); font-weight: 600; }
+.card .card-body code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  background: rgba(94, 78, 218, 0.08);
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--purple-deep);
+}
+
+/* === Grid === */
+.grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  margin-top: 14px;
+}
+
+/* === Callout === */
+.callout {
+  background: var(--bg-dark);
+  color: #fff;
+  padding: 22px 26px;
+  border-radius: var(--radius);
+  margin: 18px 0 0;
+  max-width: 980px;
+}
+
+.callout .callout-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  color: var(--purple-soft);
+  margin-bottom: 10px;
+  text-transform: uppercase;
+}
+
+.callout .callout-body {
+  font-family: 'Pretendard', sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: -0.015em;
+}
+
+.callout .callout-body code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  background: rgba(255,255,255,0.12);
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--purple-soft);
+}
+
+/* === Prompt box === */
+.prompt-box {
+  margin-top: 20px;
+  background: var(--bg-dark);
+  border-radius: var(--radius);
+  padding: 22px 26px;
+  max-width: 1040px;
+  position: relative;
+  overflow: hidden;
+}
+
+.prompt-box::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--purple);
+}
+
+.prompt-box .prompt-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--purple-soft);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.prompt-box .prompt-label .label-tag {
+  font-size: 9px;
+  color: rgba(197, 191, 240, 0.5);
+  letter-spacing: 0.15em;
+}
+
+.prompt-box pre.prompt-body {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.78;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.prompt-box pre.prompt-body .var {
+  color: var(--purple-soft);
+  font-weight: 500;
+}
+
+/* === Changelog (step list) === */
+.changelog {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+}
+
+.changelog-item {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  padding: 5px 0;
+}
+
+.changelog-item .ci-num {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--purple-deep);
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 28px;
+  letter-spacing: 0.05em;
+}
+
+.changelog-item .ci-body {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.changelog-item .ci-body strong { color: var(--ink); font-weight: 600; }
+
+.changelog-item .ci-body code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  background: var(--purple-pale);
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--purple-deep);
+}
+
+/* === Cover === */
+.cover-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--ink-mute);
+  text-transform: uppercase;
+}
+
+.cover-sub {
+  font-size: 18px;
+  color: var(--ink-soft);
+  margin-top: 28px;
+  font-weight: 400;
+  max-width: 760px;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+.cover-sub strong { color: var(--ink); font-weight: 600; }
+
+.cover-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--ink-mute);
+  letter-spacing: 0.1em;
+}
+
+.cover-deco {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 160px;
+  font-weight: 500;
+  color: var(--purple-pale);
+  position: absolute;
+  right: 64px;
+  bottom: 120px;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  z-index: 0;
+}
+
+/* === Section slide === */
+.section-slide .big-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 160px;
+  font-weight: 500;
+  color: var(--purple-pale);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+}
+
+.section-slide .section-title {
+  font-family: 'Pretendard', sans-serif;
+  font-weight: 800;
+  font-size: 50px;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  text-wrap: balance;
+  max-width: 1000px;
+}
+
+.section-slide .section-sub {
+  font-size: 16px;
+  color: var(--ink-soft);
+  margin-top: 18px;
+  max-width: 700px;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+/* === Compare === */
+.compare-grid {
+  display: grid;
+  grid-template-columns: 1fr 28px 1fr;
+  gap: 14px;
+  margin-top: 22px;
+  align-items: stretch;
+}
+
+.compare-col {
+  padding: 22px 24px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+.compare-col.after {
+  background: var(--purple-pale);
+  border-color: var(--purple-soft);
+}
+
+.compare-col .compare-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--purple-deep);
+  letter-spacing: 0.2em;
+  margin-bottom: 10px;
+  text-transform: uppercase;
+}
+
+.compare-col h4 {
+  font-family: 'Pretendard', sans-serif;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.38;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  margin-bottom: 8px;
+  text-wrap: balance;
+}
+
+.compare-col p {
+  font-size: 14px;
+  line-height: 1.68;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.compare-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--purple-deep);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+/* === Lesson box === */
+.lesson-box {
+  margin-top: 22px;
+  padding: 22px 26px;
+  border-left: 3px solid var(--purple-deep);
+  background: var(--bg-soft);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.lesson-box .lesson-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--purple-deep);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.lesson-box .lesson-body {
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--ink);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.lesson-box .lesson-body strong {
+  color: var(--purple-deep);
+  font-weight: 700;
+}
+
+/* === Method card === */
+.method-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.method-card.recommended {
+  background: var(--purple-pale);
+  border-color: var(--purple-soft);
+}
+
+.method-card .method-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--purple-deep);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.method-card .method-name {
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--ink);
+  letter-spacing: -0.015em;
+}
+
+.method-card .method-use {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+.method-card .method-use strong { color: var(--ink); font-weight: 600; }
+
+.method-card .method-use code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  background: rgba(94, 78, 218, 0.08);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--purple-deep);
+}
+
+/* === Dark slide === */
+.slide.dark {
+  background: var(--bg-dark);
+  color: #fff;
+  border-bottom: none;
+}
+
+.slide.dark .s-header { color: rgba(255,255,255,0.5); }
+.slide.dark .s-header .pg { color: var(--purple-soft); }
+.slide.dark .s-footer { color: rgba(255,255,255,0.4); }
+.slide.dark .section-label { color: var(--purple-soft); }
+.slide.dark .section-label::before { background: var(--purple-soft); }
+.slide.dark h2.s-title { color: #fff; }
+.slide.dark .body-text { color: rgba(255,255,255,0.78); }
+.slide.dark .body-text strong { color: #fff; }
+
+/* === Hero quote === */
+.hero-quote {
+  font-family: 'Pretendard', sans-serif;
+  font-weight: 500;
+  font-size: 32px;
+  line-height: 1.45;
+  letter-spacing: -0.025em;
+  color: #fff;
+  max-width: 980px;
+  margin: 28px 0 24px;
+  padding-left: 28px;
+  border-left: 3px solid var(--purple-soft);
+  text-wrap: balance;
+}
+
+.hero-quote em {
+  font-style: normal;
+  color: var(--purple-soft);
+  font-weight: 600;
+}
+
+/* === Emphasis box === */
+.emphasis {
+  background: linear-gradient(90deg, var(--purple-pale) 0%, rgba(237, 233, 248, 0.4) 100%);
+  border-left: 3px solid var(--purple-deep);
+  padding: 14px 18px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  margin: 14px 0;
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.emphasis strong {
+  color: var(--purple-deep);
+  font-weight: 700;
+}
+
+.emphasis code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13.5px;
+  background: rgba(255, 255, 255, 0.7);
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--purple-deep);
+}
+
+/* === Closing pages === */
+.closing-big {
+  font-family: 'Pretendard', sans-serif;
+  font-weight: 800;
+  font-size: 130px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: #fff;
+  text-align: center;
+}
+
+.closing-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 36px;
+}
+
+/* === ASCII / Tree block === */
+.tree-block {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13.5px;
+  line-height: 1.8;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px 28px;
+  margin-top: 18px;
+  max-width: 720px;
+  color: var(--ink);
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.tree-block .tree-note {
+  color: var(--purple-deep);
+  font-weight: 600;
+}
+
+.tree-block .tree-mute {
+  color: var(--ink-mute);
+}
+
+/* === Inline cmd block === */
+.cmd-block {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  line-height: 1.75;
+  background: var(--bg-dark);
+  color: #fff;
+  border-radius: var(--radius-sm);
+  padding: 14px 18px;
+  margin-top: 12px;
+  max-width: 980px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.cmd-block .cmt {
+  color: rgba(197, 191, 240, 0.65);
+}
+
+.cmd-block .prompt {
+  color: var(--purple-soft);
+}
+
+/* === Nav toast === */
+.nav-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(12, 12, 12, 0.92);
+  color: #fff;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  padding: 10px 20px;
+  border-radius: 24px;
+  letter-spacing: 0.05em;
+  z-index: 200;
+  opacity: 1;
+  transition: opacity 0.6s ease;
+  backdrop-filter: blur(6px);
+}
+
+.nav-toast.hidden { opacity: 0; pointer-events: none; }
+
+/* === Smaller screen tweaks === */
+@media (max-height: 800px) {
+  .slide, .cover, .section-slide { padding: 42px 60px 50px; }
+  .s-header { top: 20px; left: 60px; right: 60px; }
+  .s-footer { bottom: 20px; left: 60px; right: 60px; }
+  h1.cover-title { font-size: 46px; }
+  h2.s-title { font-size: 32px; margin-bottom: 12px; }
+  .section-slide .section-title { font-size: 42px; }
+  .section-slide .big-num { font-size: 130px; }
+  .cover-deco { font-size: 130px; right: 50px; bottom: 90px; }
+  .body-text { font-size: 15px; margin-bottom: 12px; }
+  .content { padding: 24px 0; }
+  .content.top { padding-top: 40px; }
+  .card { padding: 18px 22px; }
+  .card .card-title { font-size: 16px; }
+  .card .card-body { font-size: 13.5px; }
+  .callout { padding: 18px 22px; }
+  .callout .callout-body { font-size: 15px; }
+  .hero-quote { font-size: 26px; }
+  .prompt-box { padding: 18px 22px; margin-top: 16px; }
+  .prompt-box pre.prompt-body { font-size: 12px; line-height: 1.7; }
+  .changelog-item { padding: 4px 0; }
+  .changelog-item .ci-body { font-size: 14px; }
+  .closing-big { font-size: 100px; }
+  .closing-wrap { gap: 28px; }
+  .emphasis { font-size: 14.5px; padding: 12px 16px; }
+  .tree-block { font-size: 12.5px; padding: 18px 22px; }
+  .cmd-block { font-size: 12px; padding: 12px 16px; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- ===== SLIDE 1 : COVER ===== -->
+<section class="cover" id="s1">
+  <div class="s-header">
+    <span>INTERNAL GUIDE · 2026</span>
+    <span class="pg">01 / 17</span>
+  </div>
+
+  <div style="margin-top: 76px; position: relative; z-index: 1;">
+    <div class="cover-meta">DOCKER + CLAUDE CODE — LOCAL SETUP GUIDE</div>
+    <h1 class="cover-title" style="margin-top: 22px;">
+      Claude Code를,<br>
+      <span class="accent">내 PC 위 격리 환경에서.</span>
+    </h1>
+    <p class="cover-sub">
+      <strong>Docker 컨테이너</strong>로 Claude Code를 돌리기 위한 환경 구축 가이드.
+      WSL2 + Ubuntu + Docker Desktop + 컨테이너 마운트 — 처음부터 끝까지.
+      <strong>2026년 5월 시점</strong>, Windows 11 환경 기준.
+    </p>
+  </div>
+
+  <div class="cover-deco">DK</div>
+
+  <div class="cover-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>Claude Code 사용자 대상</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 2 : WHY ===== -->
+<section class="slide" id="s2">
+  <div class="s-header">
+    <span class="pg">02</span>
+    <span>CONTEXT · WHY THIS GUIDE</span>
+  </div>
+
+  <div class="content top">
+    <div class="section-label">why local docker</div>
+    <h2 class="s-title">Docker 컨테이너에서 <span class="accent">Claude Code를 돌린다는 것.</span></h2>
+    <p class="body-text">
+      Claude Code는 강력한 만큼 파일 시스템을 폭넓게 다룬다. 본체 환경에 직접 풀어두면 부담스럽고,
+      팀에 보급할 때는 사람마다 환경이 달라 손이 많이 간다. <strong>Docker 컨테이너</strong>는 이 두 문제를 동시에 푼다.
+    </p>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-num">01 · isolation</div>
+        <div class="card-title">본체와 분리된 작업 공간</div>
+        <div class="card-body">컨테이너 안 작업은 Windows 본체와 분리됨. Claude Code가 YOLO 모드로 무언가 망쳐도 <strong>본체 파일엔 영향 없음</strong>.</div>
+      </div>
+      <div class="card">
+        <div class="card-num">02 · uniformity</div>
+        <div class="card-title">팀 환경 통일화</div>
+        <div class="card-body">Dockerfile 하나만 공유하면 <strong>누가 어디서든 똑같은 환경</strong> 재현. 사내 보급용 가이드의 출발점.</div>
+      </div>
+      <div class="card">
+        <div class="card-num">03 · reproducible</div>
+        <div class="card-title">언제든 깨끗하게 재구성</div>
+        <div class="card-body">환경이 꼬여도 컨테이너만 지우고 다시 띄우면 끝. <strong>재현 가능한 초기화</strong>가 기본값.</div>
+      </div>
+    </div>
+
+    <div class="callout">
+      <div class="callout-label">이 가이드의 전제</div>
+      <div class="callout-body">
+        <strong>Docker가 항상 정답은 아니다.</strong>
+        클라우드 격리 환경(Codespaces 등)이나 본체 직접 사용도 각자의 자리가 있다.
+        다만 <strong>"내 PC에서 항상 켜져 있고 + 본체와 분리된 + 팀에 그대로 보급 가능한"</strong> 조건을 동시에 만족시키는 답으로서 Docker를 다룬다.
+      </div>
+    </div>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>02 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 3 : SECTION 01 ===== -->
+<section class="section-slide" id="s3">
+  <div class="s-header">
+    <span class="pg">03</span>
+    <span>SECTION · OVERVIEW</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; justify-content: center; flex: 1; padding: 36px 0;">
+    <div class="big-num">01</div>
+    <h2 class="section-title" style="margin-top: 16px;">전체 구조부터<br><span style="color: var(--purple-deep);">머리에 그려두자.</span></h2>
+    <p class="section-sub">설치 순서가 헷갈리면 길을 잃는다. 각 층이 뭘 하고 왜 있는지부터.</p>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>03 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 4 : ARCHITECTURE ===== -->
+<section class="slide" id="s4">
+  <div class="s-header">
+    <span class="pg">04</span>
+    <span>OVERVIEW · ARCHITECTURE</span>
+  </div>
+
+  <div class="content top">
+    <div class="section-label">stack diagram</div>
+    <h2 class="s-title">네 개의 층, <span class="accent">설치도 이 순서대로.</span></h2>
+    <p class="body-text">
+      Windows 위에 WSL2를 켜고, 그 위에 Ubuntu를 깔고, Docker Desktop을 얹는다.
+      마지막으로 그 안에 Claude Code 컨테이너를 띄운다. <strong>모든 층은 아래 층에 의존</strong>한다.
+    </p>
+
+    <div class="tree-block">Windows 11
+└─ <span class="tree-note">WSL2</span>               <span class="tree-mute"># Microsoft 가상화 레이어 (필수)</span>
+   ├─ <span class="tree-note">Ubuntu</span>          <span class="tree-mute"># 사용자 작업 공간 · 영구 저장소</span>
+   │   ├─ ~/.ssh/         <span class="tree-mute"># SSH 키 (GitHub 인증)</span>
+   │   ├─ ~/.gitconfig    <span class="tree-mute"># Git 사용자 설정</span>
+   │   ├─ ~/.claude/      <span class="tree-mute"># Claude Code 보조 데이터</span>
+   │   ├─ ~/.claude.json  <span class="tree-mute"># Claude Code 메인 설정</span>
+   │   └─ ~/claude-docker <span class="tree-mute"># 작업 폴더 + Dockerfile</span>
+   └─ <span class="tree-note">docker-desktop</span>  <span class="tree-mute"># Docker 엔진이 사는 시스템 배포판</span>
+       └─ <span class="tree-note">Containers</span>  <span class="tree-mute"># 매번 새로 떴다 사라지는 격리 환경</span></div>
+
+    <div class="lesson-box">
+      <div class="lesson-label">핵심 분담</div>
+      <div class="lesson-body">
+        <strong>Ubuntu = 영구 저장소</strong>, <strong>Container = 작업 환경</strong>.
+        컨테이너는 매번 새로 만들고 지워도, 키·설정·작업물은 Ubuntu에 안전하게 남는다.
+      </div>
+    </div>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>04 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 5 : SECTION 02 ===== -->
+<section class="section-slide" id="s5">
+  <div class="s-header">
+    <span class="pg">05</span>
+    <span>SECTION · LAYER 1 + 2</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; justify-content: center; flex: 1; padding: 36px 0;">
+    <div class="big-num">02</div>
+    <h2 class="section-title" style="margin-top: 16px;">WSL2와 Ubuntu —<br><span style="color: var(--purple-deep);">아래 두 층부터.</span></h2>
+    <p class="section-sub">Windows에서 Docker를 돌리려면 결국 리눅스가 한 겹 들어가야 한다. WSL2가 그 다리.</p>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>05 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 6 : WSL + UBUNTU INSTALL ===== -->
+<section class="slide" id="s6">
+  <div class="s-header">
+    <span class="pg">06</span>
+    <span>STEP 01 · WSL2 + UBUNTU</span>
+  </div>
+
+  <div class="content top">
+    <div class="section-label">install order</div>
+    <h2 class="s-title">PowerShell을 <span class="accent">관리자 권한으로.</span></h2>
+    <p class="body-text">
+      시작 메뉴 → "PowerShell" 검색 → 우클릭 → <strong>관리자 권한으로 실행</strong>.
+      관리자 권한 아니면 WSL 설치가 막힌다.
+    </p>
+
+    <div class="cmd-block"><span class="cmt"># 현재 상태 확인 (이미 깔려 있는지)</span>
+<span class="prompt">PS&gt;</span> wsl --status
+
+<span class="cmt"># 깔려 있지 않으면 WSL2 + Ubuntu 한 번에 설치</span>
+<span class="prompt">PS&gt;</span> wsl --install</div>
+
+    <div class="changelog" style="margin-top: 20px;">
+      <div class="changelog-item">
+        <span class="ci-num">01</span>
+        <span class="ci-body"><strong>설치 후 반드시 재부팅.</strong> 안 하면 다음 단계가 동작하지 않는다. (시스템 기능 활성화에 재부팅 필요)</span>
+      </div>
+      <div class="changelog-item">
+        <span class="ci-num">02</span>
+        <span class="ci-body">재부팅 후 Ubuntu 창이 자동으로 안 뜨면 PowerShell에서 <code>wsl --install -d Ubuntu</code>로 수동 실행.</span>
+      </div>
+      <div class="changelog-item">
+        <span class="ci-num">03</span>
+        <span class="ci-body">Ubuntu가 처음 뜨면 <strong>username</strong>과 <strong>password</strong>를 묻는다. Windows 계정과 무관. 짧게 짓자.</span>
+      </div>
+      <div class="changelog-item">
+        <span class="ci-num">04</span>
+        <span class="ci-body">password 입력 시 <strong>화면에 아무것도 안 보이는 게 정상</strong>. 별표(*)조차 없음. 그냥 입력하고 엔터.</span>
+      </div>
+    </div>
+
+    <div class="emphasis">
+      Ubuntu가 잘 깔렸는지 확인: <code>wsl -l -v</code> — <strong>Ubuntu · STATE · VERSION 2</strong>로 표시되면 OK.
+    </div>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>06 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 7 : SECTION 03 ===== -->
+<section class="section-slide" id="s7">
+  <div class="s-header">
+    <span class="pg">07</span>
+    <span>SECTION · LAYER 3</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; justify-content: center; flex: 1; padding: 36px 0;">
+    <div class="big-num">03</div>
+    <h2 class="section-title" style="margin-top: 16px;">Docker Desktop —<br><span style="color: var(--purple-deep);">엔진을 얹는다.</span></h2>
+    <p class="section-sub">WSL2 위에 Docker가 돌아간다. 설치 자체는 단순하지만, 엔진 시작이 더디면 침착해야 한다.</p>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>07 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 8 : DOCKER DESKTOP ===== -->
+<section class="slide" id="s8">
+  <div class="s-header">
+    <span class="pg">08</span>
+    <span>STEP 02 · DOCKER DESKTOP</span>
+  </div>
+
+  <div class="content top">
+    <div class="section-label">install &amp; verify</div>
+    <h2 class="s-title">설치 → Accept → <span class="accent">엔진 가동 확인.</span></h2>
+    <p class="body-text">
+      <code>docker.com/products/docker-desktop</code>에서 <strong>Download for Windows - AMD64</strong>를 받아 실행.
+      "Use WSL 2 instead of Hyper-V" 옵션은 기본으로 켜져 있다 — 그대로 두자.
+    </p>
+
+    <div class="changelog">
+      <div class="changelog-item">
+        <span class="ci-num">01</span>
+        <span class="ci-body">설치 후 <strong>"Close and restart"</strong>로 컴퓨터 재시작.</span>
+      </div>
+      <div class="changelog-item">
+        <span class="ci-num">02</span>
+        <span class="ci-body">처음 실행 시 약관 동의(Accept) 화면이 뜬다 — <strong>꼭 눌러야 실행</strong>된다. 미루지 말 것.</span>
+      </div>
+      <div class="changelog-item">
+        <span class="ci-num">03</span>
+        <span class="ci-body">로그인 화면이 나오면 <strong>건너뛰기</strong> 가능. 계정 없어도 사용 가능.</span>
+      </div>
+      <div class="changelog-item">
+        <span class="ci-num">04</span>
+        <span class="ci-body">좌측 하단 "Engine starting"이 <strong>"Engine running"</strong>으로 바뀔 때까지 대기.</span>
+      </div>
+    </div>
+
+    <div class="callout">
+      <div class="callout-label">자주 만나는 함정</div>
+      <div class="callout-body">
+        "Engine starting"에서 멈춰 있고 PowerShell에서 <code>docker version</code>이 응답 없음 →
+        <strong>가장 빠른 해결은 컴퓨터 재부팅</strong>. 가상화/엔진/WSL 연결이 꼬일 때 가장 깨끗한 초기화 방법이다.
+      </div>
+    </div>
+
+    <div class="emphasis" style="margin-top: 22px;">
+      엔진 정상 가동 확인: PowerShell에서 <code>docker version</code> → Client + Server 모두 응답하면 OK.
+    </div>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>08 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 9 : SECTION 04 ===== -->
+<section class="section-slide" id="s9">
+  <div class="s-header">
+    <span class="pg">09</span>
+    <span>SECTION · LAYER 4</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; justify-content: center; flex: 1; padding: 36px 0;">
+    <div class="big-num">04</div>
+    <h2 class="section-title" style="margin-top: 16px;">컨테이너 환경 —<br><span style="color: var(--purple-deep);">레시피를 굽고 띄운다.</span></h2>
+    <p class="section-sub">Dockerfile은 레시피, 이미지는 틀, 컨테이너는 그 틀로 찍어낸 붕어빵. 셋의 관계만 잡으면 끝.</p>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>09 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 10 : DOCKERFILE ===== -->
+<section class="slide" id="s10">
+  <div class="s-header">
+    <span class="pg">10</span>
+    <span>STEP 03 · DOCKERFILE</span>
+  </div>
+
+  <div class="content top">
+    <div class="section-label">recipe definition</div>
+    <h2 class="s-title">Dockerfile, <span class="accent">한 줄씩 풀어보면.</span></h2>
+    <p class="body-text">
+      Ubuntu에서 <code>mkdir -p ~/claude-docker &amp;&amp; cd ~/claude-docker</code>로 작업 폴더를 만든다.
+      Windows가 아니라 <strong>WSL 안에 두는 것이 중요</strong> — 성능과 Docker 호환성 모두 이쪽이 우월.
+    </p>
+
+    <div class="prompt-box">
+      <div class="prompt-label">
+        <span>~/claude-docker/Dockerfile</span>
+        <span class="label-tag">copy &amp; save</span>
+      </div>
+      <pre class="prompt-body"><span class="var">FROM</span> node:22-bookworm
+
+<span class="var">RUN</span> apt-get update &amp;&amp; apt-get install -y \
+    git \
+    curl \
+    sudo \
+    &amp;&amp; rm -rf /var/lib/apt/lists/*
+
+<span class="var">WORKDIR</span> /workspace
+
+<span class="var">RUN</span> npm install -g @anthropic-ai/claude-code
+
+<span class="var">CMD</span> ["/bin/bash"]</pre>
+    </div>
+
+    <div class="changelog" style="margin-top: 18px;">
+      <div class="changelog-item">
+        <span class="ci-num">FR</span>
+        <span class="ci-body"><strong>FROM</strong> — 베이스 이미지. Node.js 22 + Debian Bookworm 조합. Claude Code가 Node로 돌아간다.</span>
+      </div>
+      <div class="changelog-item">
+        <span class="ci-num">RN</span>
+        <span class="ci-body"><strong>RUN</strong> (1) — 컨테이너 안에 <code>git</code>(필수) · <code>curl</code> · <code>sudo</code> 설치.</span>
+      </div>
+      <div class="changelog-item">
+        <span class="ci-num">WD</span>
+        <span class="ci-body"><strong>WORKDIR</strong> — 컨테이너 기본 작업 폴더 지정 (<code>/workspace</code>).</span>
+      </div>
+      <div class="changelog-item">
+        <span class="ci-num">RN</span>
+        <span class="ci-body"><strong>RUN</strong> (2) — Claude Code 전역 설치.</span>
+      </div>
+      <div class="changelog-item">
+        <span class="ci-num">CD</span>
+        <span class="ci-body"><strong>CMD</strong> — 컨테이너 시작 시 bash 셸 실행. 없으면 컨테이너가 켜지자마자 꺼진다.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>10 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 11 : BUILD + RUN + MOUNT ===== -->
+<section class="slide" id="s11">
+  <div class="s-header">
+    <span class="pg">11</span>
+    <span>STEP 04 · BUILD &amp; RUN</span>
+  </div>
+
+  <div class="content top">
+    <div class="section-label">image &amp; container</div>
+    <h2 class="s-title">빌드는 한 번, 실행은 <span class="accent">매번 — 마운트 4종 세트.</span></h2>
+    <p class="body-text">
+      Dockerfile이 있는 폴더에서 <code>docker build -t claude-env .</code>로 이미지를 굽는다 (2~5분 소요, 한 번이면 끝).
+      이후 컨테이너 실행은 매번 — <strong>이때 영구 저장소를 마운트</strong>해야 작업물이 보존된다.
+    </p>
+
+    <div class="cmd-block"><span class="cmt"># 1) 이미지 빌드 (한 번만)</span>
+<span class="prompt">$</span> docker build -t claude-env .
+
+<span class="cmt"># 2) 컨테이너 실행 (매번)</span>
+<span class="prompt">$</span> docker run -it --rm \
+  -v ~/claude-docker:/workspace \
+  -v ~/.ssh:/root/.ssh:ro \
+  -v ~/.gitconfig:/root/.gitconfig:ro \
+  -v ~/.claude:/root/.claude \
+  -v ~/.claude.json:/root/.claude.json \
+  --name claude claude-env</div>
+
+    <div class="grid-4" style="margin-top: 20px;">
+      <div class="card purple">
+        <div class="card-num">mount · 01</div>
+        <div class="card-title">~/claude-docker</div>
+        <div class="card-body">작업 폴더. 컨테이너의 <code>/workspace</code>로 노출. <strong>여기가 실제 작업장</strong>.</div>
+      </div>
+      <div class="card">
+        <div class="card-num">mount · 02</div>
+        <div class="card-title">~/.ssh (ro)</div>
+        <div class="card-body">SSH 키. <strong>읽기 전용</strong>으로 마운트. 컨테이너에서 GitHub 푸시 인증에 사용.</div>
+      </div>
+      <div class="card">
+        <div class="card-num">mount · 03</div>
+        <div class="card-title">~/.gitconfig (ro)</div>
+        <div class="card-body">Git 사용자 정보(name · email). 커밋에 찍히는 정보, 컨테이너마다 재설정 불필요.</div>
+      </div>
+      <div class="card">
+        <div class="card-num">mount · 04</div>
+        <div class="card-title">~/.claude · ~/.claude.json</div>
+        <div class="card-body">Claude Code 로그인 + 설정. <strong>둘 다 마운트</strong>해야 로그인이 유지된다.</div>
+      </div>
+    </div>
+
+    <div class="lesson-box">
+      <div class="lesson-label">왜 두 개 다?</div>
+      <div class="lesson-body">
+        Claude Code는 보조 데이터를 <strong>~/.claude/ 폴더</strong>에, 메인 설정을 <strong>~/.claude.json 파일</strong>에 분산 저장한다.
+        하나라도 빠지면 매번 새로 로그인하라고 한다. 첫 실행 시 .claude.json은 "Reset with default configuration"으로 초기화.
+      </div>
+    </div>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>11 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 12 : SECTION 05 ===== -->
+<section class="section-slide" id="s12">
+  <div class="s-header">
+    <span class="pg">12</span>
+    <span>SECTION · GIT INTEGRATION</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; justify-content: center; flex: 1; padding: 36px 0;">
+    <div class="big-num">05</div>
+    <h2 class="section-title" style="margin-top: 16px;">Git + GitHub —<br><span style="color: var(--purple-deep);">한 번만 연결해두면.</span></h2>
+    <p class="section-sub">SSH 키는 WSL Ubuntu에 만들고, 컨테이너엔 마운트해서 빌려준다. 매번 안 만들어도 된다.</p>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>12 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 13 : SSH KEY + GITHUB ===== -->
+<section class="slide" id="s13">
+  <div class="s-header">
+    <span class="pg">13</span>
+    <span>STEP 05 · SSH + GITHUB</span>
+  </div>
+
+  <div class="content top">
+    <div class="section-label">authentication</div>
+    <h2 class="s-title">SSH 키 생성 → <span class="accent">GitHub에 공개 키 등록.</span></h2>
+    <p class="body-text">
+      WSL Ubuntu에서 키를 만들고, <strong>공개 키만 GitHub에 등록</strong>한다. 개인 키는 절대 노출 금지.
+      알고리즘은 현재 권장 표준인 <code>ed25519</code>.
+    </p>
+
+    <div class="cmd-block"><span class="cmt"># 1) Ubuntu에서 키 생성 (저장 위치 · passphrase 모두 그냥 엔터)</span>
+<span class="prompt">$</span> ssh-keygen -t ed25519 -C "your-email@company.com"
+
+<span class="cmt"># 2) 공개 키 출력 → 전체 한 줄을 복사</span>
+<span class="prompt">$</span> cat ~/.ssh/id_ed25519.pub
+
+<span class="cmt"># 3) GitHub: Settings → SSH and GPG keys → New SSH key → 붙여넣기</span>
+
+<span class="cmt"># 4) 연결 테스트 (첫 접속 시 yes/no 물으면 yes)</span>
+<span class="prompt">$</span> ssh -T git@github.com
+<span class="cmt"># → "Hi {username}! You've successfully authenticated..." 가 뜨면 성공</span></div>
+
+    <div class="changelog" style="margin-top: 20px;">
+      <div class="changelog-item">
+        <span class="ci-num">01</span>
+        <span class="ci-body">공개 키 붙여넣을 때는 <strong>ssh-ed25519부터 이메일까지 한 줄 전체</strong>. 중간 AAAA... 부분만 넣으면 거부됨.</span>
+      </div>
+      <div class="changelog-item">
+        <span class="ci-num">02</span>
+        <span class="ci-body">Git 사용자 정보도 Ubuntu에서: <code>git config --global user.name "..." </code> · <code>user.email "..."</code></span>
+      </div>
+      <div class="changelog-item">
+        <span class="ci-num">03</span>
+        <span class="ci-body">컨테이너는 마운트로 키와 설정을 빌려 쓰므로, <strong>컨테이너 안에서 다시 만들 필요 없음</strong>.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>13 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 14 : BAT + EXPLORER ===== -->
+<section class="slide" id="s14">
+  <div class="s-header">
+    <span class="pg">14</span>
+    <span>STEP 06 · CONVENIENCE</span>
+  </div>
+
+  <div class="content top">
+    <div class="section-label">daily workflow</div>
+    <h2 class="s-title">매번 같은 명령어는 <span class="accent">더블클릭 한 번으로.</span></h2>
+    <p class="body-text">
+      매번 PowerShell → WSL → 컨테이너 실행 명령어를 치는 건 비효율적이다.
+      <strong>.bat 파일</strong>로 묶어서 바탕화면에 두면 더블클릭 한 번에 컨테이너 안까지 진입.
+    </p>
+
+    <div class="prompt-box">
+      <div class="prompt-label">
+        <span>claude-env.bat</span>
+        <span class="label-tag">notepad &gt; save as &gt; all files</span>
+      </div>
+      <pre class="prompt-body">@echo off
+wsl -d Ubuntu -e bash -c "cd ~/claude-docker &amp;&amp; docker run -it --rm -v ~/claude-docker:/workspace -v ~/.ssh:/root/.ssh:ro -v ~/.gitconfig:/root/.gitconfig:ro -v ~/.claude:/root/.claude -v ~/.claude.json:/root/.claude.json --name claude claude-env"
+pause</pre>
+    </div>
+
+    <div class="grid-2" style="margin-top: 18px;">
+      <div class="method-card recommended">
+        <div class="method-tag">tip · 01</div>
+        <div class="method-name">작업 표시줄 고정</div>
+        <div class="method-use">
+          .bat은 작업 표시줄에 <strong>직접 고정 불가</strong>. 우회: 우클릭 → 바로 가기 만들기 → 속성 → 대상 앞에 <code>cmd /c </code>를 붙이고 경로를 따옴표로 감싸기 → 작업 표시줄에 드래그.
+        </div>
+      </div>
+      <div class="method-card">
+        <div class="method-tag">tip · 02</div>
+        <div class="method-name">작업 폴더를 탐색기에서 보기</div>
+        <div class="method-use">
+          탐색기 주소창에 <code>\\wsl.localhost\Ubuntu\home\{username}\claude-docker</code> 입력 → 즐겨찾기 고정. WSL 파일이 윈도우 탐색기에서 그대로 보인다.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>14 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 15 : CLAUDE.md PROMPT ===== -->
+<section class="slide" id="s15">
+  <div class="s-header">
+    <span class="pg">15</span>
+    <span>STEP 07 · CLAUDE.MD PROMPT</span>
+  </div>
+
+  <div class="content top">
+    <div class="section-label">project bootstrap</div>
+    <h2 class="s-title">새 프로젝트 시작 시, <span class="accent">이 프롬프트 한 장으로.</span></h2>
+    <p class="body-text">
+      비개발자에게 빈 CLAUDE.md를 채우게 하는 건 부담이다. Claude Code 켜자마자 이 프롬프트를 던지면
+      <strong>인터뷰 형식으로 함께 채워준다</strong>. 답하다 보면 프로젝트 정리는 자연스레 따라온다.
+    </p>
+
+    <div class="prompt-box">
+      <div class="prompt-label">
+        <span>새 프로젝트 폴더 · claude 실행 직후 첫 입력</span>
+        <span class="label-tag">paste &amp; go</span>
+      </div>
+      <pre class="prompt-body">당신은 이 프로젝트의 CLAUDE.md 파일을 처음 만드는 역할입니다.
+
+저는 비개발자(또는 입문 단계)이며, Claude Code를 사용해 프로젝트를
+진행합니다. 인터뷰 형식으로 함께 채워주세요.
+
+원칙:
+- 추측 금지 (모르는 항목은 TODO로)
+- 한 번에 한 카테고리만 질문 (정체성 → 스택 → 워크플로우 → 규칙)
+- 본문은 영어 + 표 위주, 산문 최소화
+- 인간용 문서는 docs/OPERATIONS.md로 분리 (자리만 잡아둘 것)
+- 커밋 메시지는 type: summary + body 3요소(이유/변경/대안)
+
+기본 삽입: Rules for Claude Code (Autonomous / Confirm / Never),
+Commit Conventions (feat/fix/refactor/docs/chore).
+
+위 안내를 이해했다면 "1단계부터 시작할게요"로 답하고 진행하세요.</pre>
+    </div>
+
+    <div class="emphasis">
+      <strong>핵심 의도:</strong> 가이드 사용자가 비개발자라도, 이 프롬프트가 깔리면 모든 신규 프로젝트에 같은 품질의 CLAUDE.md가 생긴다. <strong>커밋 메시지를 일지처럼 자세히</strong> 쓰도록 박아둔 것이 회고 자료가 된다.
+    </div>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>15 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 16 : TROUBLESHOOTING ===== -->
+<section class="slide" id="s16">
+  <div class="s-header">
+    <span class="pg">16</span>
+    <span>APPENDIX · GOTCHAS</span>
+  </div>
+
+  <div class="content top">
+    <div class="section-label">common pitfalls</div>
+    <h2 class="s-title">자주 만나는 함정, <span class="accent">미리 알고 가자.</span></h2>
+    <p class="body-text">
+      직접 구축하면서 막혔던 지점들. 가이드의 진짜 가치는 여기에 있다 — 공식 문서가 짚어주지 않는 사소한 막힘들.
+    </p>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-num">trap · 01</div>
+        <div class="card-title">password 입력 시 화면이 비어 보임</div>
+        <div class="card-body">Ubuntu 첫 password 입력 시 별표조차 안 보임. <strong>정상</strong>. 그냥 입력하고 엔터.</div>
+      </div>
+      <div class="card">
+        <div class="card-num">trap · 02</div>
+        <div class="card-title">Ctrl+V가 안 먹힘</div>
+        <div class="card-body">WSL/Ubuntu 터미널은 <strong>Ctrl+Shift+V</strong> 또는 마우스 우클릭이 붙여넣기.</div>
+      </div>
+      <div class="card">
+        <div class="card-num">trap · 03</div>
+        <div class="card-title">명령어 후 메시지 없음 = 실패?</div>
+        <div class="card-body">아님. <strong>리눅스는 성공하면 조용</strong>하다. 확인은 <code>--list</code>나 <code>cat</code>으로.</div>
+      </div>
+      <div class="card">
+        <div class="card-num">trap · 04</div>
+        <div class="card-title">긴 출력에서 빠져나오기</div>
+        <div class="card-body">페이저(less)에 갇혔다면 <code>q</code> 한 번. man, git config --list 등에서 자주 만난다.</div>
+      </div>
+      <div class="card">
+        <div class="card-num">trap · 05</div>
+        <div class="card-title">Docker Engine starting에서 멈춤</div>
+        <div class="card-body">5분 넘으면 <strong>재부팅이 답</strong>. 가상화 레이어가 꼬일 때 가장 깨끗한 초기화.</div>
+      </div>
+      <div class="card">
+        <div class="card-num">trap · 06</div>
+        <div class="card-title">SSH 공개 키 등록 거부</div>
+        <div class="card-body"><code>ssh-ed25519 ... 이메일</code> <strong>한 줄 전체</strong> 붙여넣기. AAAA... 부분만 넣으면 거부.</div>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top: 16px;">
+      <div class="callout-label">필수 리눅스 명령어 6개</div>
+      <div class="callout-body" style="font-family: 'JetBrains Mono', monospace; font-size: 14px;">
+        <code>mkdir</code> 폴더 만들기 · <code>cd</code> 폴더 이동 · <code>ls</code> 내용 보기 · <code>pwd</code> 현재 위치 · <code>cat</code> 파일 보기 · <code>exit</code> 셸 나가기
+      </div>
+    </div>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>16 / 17</span>
+  </div>
+</section>
+
+<!-- ===== SLIDE 17 : Q&A + THANKS ===== -->
+<section class="slide dark" id="s17">
+  <div class="s-header">
+    <span class="pg">17</span>
+    <span>END · Q&amp;A</span>
+  </div>
+
+  <div class="closing-wrap">
+    <div class="hero-quote" style="text-align: center; margin: 0 0 16px; padding-left: 0; border-left: none; font-size: 26px;">
+      이제 환경 걱정 없이,<br>
+      <em>만들고 싶은 것에만</em> 집중하면 된다.
+    </div>
+    <div class="closing-big">Q&amp;A</div>
+    <div class="closing-big">감사합니다.</div>
+  </div>
+
+  <div class="s-footer">
+    <span>박준하 · 2026-05-20</span>
+    <span>17 / 17</span>
+  </div>
+</section>
+
+<div class="nav-toast" id="nav-toast">방향키 · 마우스 휠 · 스와이프 — 한 장씩 넘기기 가능</div>
+
+<script>
+const slides = document.querySelectorAll('section');
+let currentIndex = 0;
+
+function goTo(idx) {
+  if (idx < 0 || idx >= slides.length) return;
+  currentIndex = idx;
+  slides[idx].scrollIntoView({ behavior: 'smooth' });
+}
+function next() { goTo(Math.min(slides.length - 1, currentIndex + 1)); }
+function prev() { goTo(Math.max(0, currentIndex - 1)); }
+
+let scrollTimer;
+window.addEventListener('scroll', () => {
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => {
+    const y = window.scrollY + window.innerHeight / 2;
+    let best = 0;
+    slides.forEach((s, i) => { if (s.offsetTop <= y) best = i; });
+    currentIndex = best;
+  }, 80);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (['ArrowDown', 'PageDown', ' '].includes(e.key)) {
+    e.preventDefault(); next();
+  } else if (['ArrowUp', 'PageUp'].includes(e.key)) {
+    e.preventDefault(); prev();
+  } else if (e.key === 'Home') {
+    e.preventDefault(); goTo(0);
+  } else if (e.key === 'End') {
+    e.preventDefault(); goTo(slides.length - 1);
+  }
+});
+
+let wheelLock = false;
+window.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (wheelLock) return;
+  wheelLock = true;
+  if (e.deltaY > 20) next();
+  else if (e.deltaY < -20) prev();
+  setTimeout(() => { wheelLock = false; }, 700);
+}, { passive: false });
+
+let touchStartY = 0;
+window.addEventListener('touchstart', (e) => {
+  touchStartY = e.touches[0].clientY;
+}, { passive: true });
+window.addEventListener('touchend', (e) => {
+  const dy = touchStartY - e.changedTouches[0].clientY;
+  if (Math.abs(dy) > 50) {
+    if (dy > 0) next();
+    else prev();
+  }
+}, { passive: true });
+
+setTimeout(() => {
+  const toast = document.getElementById('nav-toast');
+  if (toast) toast.classList.add('hidden');
+}, 3000);
+</script>
+
+</body>
+</html>
